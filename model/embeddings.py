@@ -1,121 +1,253 @@
 
 import torch
 import torch.nn as nn
-
-
-# ==========================================
-# STEP 1: DEFINE VOCABULARY AND EMBEDDING SIZE
-# ==========================================
-
-vocab_size = 5
-embedding_dim = 4
-
-
-# ==========================================
-# STEP 2: CREATE EMBEDDING LAYER
-# ==========================================
-
-embedding_layer = nn.Embedding(
-    num_embeddings=vocab_size,
-    embedding_dim=embedding_dim
-)
-
-
-# ==========================================
-# STEP 3: CREATE SAMPLE TOKEN IDs
-# ==========================================
-
-token_ids = torch.tensor([0, 2, 4])
-
-
-# ==========================================
-# STEP 4: LOOK UP TOKEN EMBEDDINGS
-# ==========================================
-
-embeddings = embedding_layer(token_ids)
-
-
-# ==========================================
-# STEP 5: DISPLAY RESULTS
-# ==========================================
-
-print("Token IDs:")
-print(token_ids)
-
-print("\nEmbedding vectors:")
-print(embeddings)
-
-print("\nEmbedding shape:")
-print(embeddings.shape)
-
-
-# ==========================================
-# STEP 6: INSPECT EMBEDDING PARAMETERS
-# ==========================================
-
-print("\nEmbedding weights:")
-
-print(embedding_layer.weight)
-
-print("\nTotal trainable parameters:")
-
-print(embedding_layer.weight.numel())
-
-print("\nAre embeddings trainable?")
-
-print(embedding_layer.weight.requires_grad)
-
-
-# ==========================================
-# STEP 7: TRAIN AN EMBEDDING
-# ==========================================
-
 import torch.optim as optim
 
-# Select token ID 2
-token_id = torch.tensor([2])
 
-# Define a target embedding
-target = torch.tensor([[1.0, 1.0, 1.0, 1.0]])
+# =====================================================
+# REUSABLE TOKEN EMBEDDING CLASS
+# =====================================================
 
-# Create optimizer
-optimizer = optim.SGD(
-    embedding_layer.parameters(),
-    lr=0.1
-)
+class TokenEmbedding(nn.Module):
 
-# Get embedding before training
-before_training = embedding_layer(token_id).detach().clone()
+    def __init__(self, vocab_size, embedding_dim):
 
-print("\nEmbedding before training:")
-print(before_training)
+        super().__init__()
 
-# Training loop
-for epoch in range(10):
+        self.embedding = nn.Embedding(
+            num_embeddings=vocab_size,
+            embedding_dim=embedding_dim
+        )
 
-    # Clear old gradients
-    optimizer.zero_grad()
+    def forward(self, token_ids):
 
-    # Retrieve embedding
-    predicted = embedding_layer(token_id)
-
-    # Calculate loss
-    loss = torch.mean((predicted - target) ** 2)
-
-    # Calculate gradients
-    loss.backward()
-
-    # Update embedding weights
-    optimizer.step()
-
-    print(f"Epoch {epoch + 1}, Loss: {loss.item():.4f}")
+        return self.embedding(token_ids)
 
 
-# Get embedding after training
-after_training = embedding_layer(token_id).detach()
+# =====================================================
+# REUSABLE POSITIONAL EMBEDDING CLASS
+# =====================================================
 
-print("\nEmbedding after training:")
-print(after_training)
+class PositionalEmbedding(nn.Module):
 
-print("\nTarget embedding:")
-print(target)
+    def __init__(self, max_sequence_length, embedding_dim):
+
+        super().__init__()
+
+        self.embedding = nn.Embedding(
+            num_embeddings=max_sequence_length,
+            embedding_dim=embedding_dim
+        )
+
+    def forward(self, position_ids):
+
+        return self.embedding(position_ids)
+
+
+# =====================================================
+# EXPERIMENT 1: BASIC TOKEN EMBEDDINGS
+# =====================================================
+
+def basic_embedding_experiment():
+
+    print("\n========== BASIC TOKEN EMBEDDINGS ==========")
+
+    vocab_size = 5
+    embedding_dim = 4
+
+    embedding_layer = TokenEmbedding(
+        vocab_size=vocab_size,
+        embedding_dim=embedding_dim
+    )
+
+    token_ids = torch.tensor([0, 2, 4])
+
+    embeddings = embedding_layer(token_ids)
+
+    print("\nToken IDs:")
+    print(token_ids)
+
+    print("\nEmbedding vectors:")
+    print(embeddings)
+
+    print("\nEmbedding shape:")
+    print(embeddings.shape)
+
+    print("\nEmbedding weights:")
+    print(embedding_layer.embedding.weight)
+
+    total_parameters = sum(
+        p.numel()
+        for p in embedding_layer.parameters()
+        if p.requires_grad
+    )
+
+    print("\nTotal trainable parameters:")
+    print(total_parameters)
+
+    print("\nAre embeddings trainable?")
+    print(embedding_layer.embedding.weight.requires_grad)
+
+
+# =====================================================
+# EXPERIMENT 2: TRAIN A TOKEN EMBEDDING
+# =====================================================
+
+def embedding_training_experiment():
+
+    print("\n========== TOKEN EMBEDDING TRAINING ==========")
+
+    vocab_size = 5
+    embedding_dim = 4
+
+    embedding_layer = TokenEmbedding(
+        vocab_size=vocab_size,
+        embedding_dim=embedding_dim
+    )
+
+    # Select token ID 2
+    token_id = torch.tensor([2])
+
+    # Define a target embedding
+    target = torch.tensor([
+        [1.0, 1.0, 1.0, 1.0]
+    ])
+
+    optimizer = optim.SGD(
+        embedding_layer.parameters(),
+        lr=0.1
+    )
+
+    before_training = (
+        embedding_layer(token_id).detach().clone()
+    )
+
+    print("\nEmbedding before training:")
+    print(before_training)
+
+    for epoch in range(10):
+
+        optimizer.zero_grad()
+
+        predicted = embedding_layer(token_id)
+
+        loss = torch.mean((predicted - target) ** 2)
+
+        loss.backward()
+
+        optimizer.step()
+
+        print(
+            f"Epoch {epoch + 1}, "
+            f"Loss: {loss.item():.4f}"
+        )
+
+    after_training = embedding_layer(token_id).detach()
+
+    print("\nEmbedding after training:")
+    print(after_training)
+
+    print("\nTarget embedding:")
+    print(target)
+
+
+# =====================================================
+# EXPERIMENT 3: TOKEN + POSITIONAL EMBEDDINGS
+# =====================================================
+
+def positional_embedding_experiment():
+
+    print("\n========== TOKEN + POSITIONAL EMBEDDINGS ==========")
+
+    vocab_size = 100
+    embedding_dim = 4
+    max_sequence_length = 10
+
+    token_embedding_layer = TokenEmbedding(
+        vocab_size=vocab_size,
+        embedding_dim=embedding_dim
+    )
+
+    position_embedding_layer = PositionalEmbedding(
+        max_sequence_length=max_sequence_length,
+        embedding_dim=embedding_dim
+    )
+
+    # Sample input
+    token_ids = torch.tensor([10, 25, 42, 18])
+
+    positions = torch.arange(len(token_ids))
+
+    # Look up embeddings
+    token_embeddings = token_embedding_layer(token_ids)
+
+    position_embeddings = position_embedding_layer(positions)
+
+    # Combine embeddings
+    final_embeddings = (
+        token_embeddings + position_embeddings
+    )
+
+    print("\nToken IDs:")
+    print(token_ids)
+
+    print("\nPosition IDs:")
+    print(positions)
+
+    print("\nToken embeddings:")
+    print(token_embeddings)
+
+    print("\nPosition embeddings:")
+    print(position_embeddings)
+
+    print("\nFinal embeddings:")
+    print(final_embeddings)
+
+    print("\nFinal embedding shape:")
+    print(final_embeddings.shape)
+
+    # Same token at different positions
+    same_token = torch.tensor([10, 10])
+
+    different_positions = torch.tensor([0, 1])
+
+    same_token_embeddings = token_embedding_layer(same_token)
+
+    different_position_embeddings = (
+        position_embedding_layer(different_positions)
+    )
+
+    combined = (
+        same_token_embeddings + different_position_embeddings
+    )
+
+    print("\n========== SAME TOKEN, DIFFERENT POSITIONS ==========")
+
+    print("\nSame token IDs:")
+    print(same_token)
+
+    print("\nToken embeddings:")
+    print(same_token_embeddings)
+
+    print("\nCombined embeddings:")
+    print(combined)
+
+    print("\nAre final embeddings equal?")
+    print(torch.equal(combined[0], combined[1]))
+
+
+# =====================================================
+# MAIN EXECUTION
+# =====================================================
+
+if __name__ == "__main__":
+
+    print("========== NEXUS GPT: EMBEDDING SYSTEM ==========")
+
+    basic_embedding_experiment()
+
+    embedding_training_experiment()
+
+    positional_embedding_experiment()
+
+    print("\nEmbedding experiments completed successfully!")
